@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Quantum-Trade — AI Trading </title>
+  <style>
+    :root{
+      --bg:#00040d; --panel:#071025; --accent1:#00fff3; --accent2:#9b5cff;
+      --success:#00ff9d; --danger:#ff5c5c; --muted:rgba(255,255,255,0.62);
+      --radius:14px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;background:var(--bg);color:#eaf6ff;font-family:Inter,system-ui,Segoe UI,Roboto,-apple-system;padding:18px;overflow:hidden;
+    }
+
+    
+    .bg-wrap{position:fixed;inset:0;z-index:-3}
+    .glow{position:absolute;filter:blur(64px);opacity:0.95}
+    .g1{width:520px;height:520px;background:radial-gradient(circle,#052d37 0%, transparent 40%);left:-120px;top:-90px}
+    .g2{width:640px;height:640px;background:radial-gradient(circle,#3a0b63 0%, transparent 40%);right:-180px;bottom:-120px}
+    .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.02) 1px, transparent 1px);background-size:28px 28px;opacity:0.16;mix-blend-mode:overlay;animation:gridShift 18s linear infinite}
+    @keyframes gridShift{from{background-position:0 0}to{background-position:0 56px}}
+
+   
+    .app{display:grid;grid-template-columns:300px 1fr 320px;gap:18px;height:100vh}
+    .panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.04);border-radius:var(--radius);padding:16px;backdrop-filter:blur(8px);overflow:auto}
+
+    
+    .header{position:fixed;right:22px;top:18px;display:flex;align-items:center;gap:12px;z-index:20}
+    .account-badge{padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);font-weight:700}
+    .signup{padding:10px 14px;border-radius:10px;background:linear-gradient(90deg,var(--accent1),var(--accent2));border:none;color:#021018;font-weight:800;cursor:pointer}
+    .mode-toggle{display:flex;gap:8px;align-items:center}
+    .mode-toggle input{display:none}
+    .mode-toggle label{padding:6px 10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04);cursor:pointer}
+    .mode-toggle input:checked + label{background:linear-gradient(90deg,var(--accent2),var(--accent1));color:#021018;border:none}
+
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent1),var(--accent2));display:grid;place-items:center;font-weight:800;color:#021018}
+    .muted{color:var(--muted);font-size:13px}
+    .controls{display:grid;gap:12px;margin-top:10px}
+    .control-row{display:flex;flex-direction:column;gap:8px}
+    .currency-list{display:grid;gap:8px}
+    .currency-item{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:rgba(255,255,255,0.01);cursor:pointer}
+    .currency-item:hover{transform:translateY(-4px);transition:all .15s}
+    .symbol-ico{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;font-weight:800}
+
+    
+    .center{display:flex;flex-direction:column;gap:12px}
+    .chart-panel{position:relative;height:64vh;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent)}
+    canvas{width:100%;height:100%;display:block}
+    .ticker{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;background:linear-gradient(90deg,rgba(0,0,0,0.2),rgba(255,255,255,0.02));border:1px solid rgba(255,255,255,0.03)}
+    .pair{font-weight:800;font-size:18px}
+    .price{font-weight:900;font-size:20px}
+    .blink{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--accent1);box-shadow:0 6px 18px rgba(0,255,243,0.12)}
+    .actions{display:flex;gap:12px;margin-top:8px}
+    .btn{flex:1;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;border:none}
+    .buy{background:linear-gradient(90deg,var(--success),#00e0a0);color:#021018}
+    .sell{background:linear-gradient(90deg,var(--danger),#ff2d6f);color:white}
+
+    
+    .signals h3{color:var(--accent2);margin-bottom:8px}
+    .signal-item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;margin-bottom:8px;border:1px solid rgba(255,255,255,0.03);background:rgba(255,255,255,0.02)}
+    .chip{padding:6px 8px;border-radius:8px;font-weight:800}
+    .chip.buy{background:linear-gradient(90deg,var(--success),#00c37a);color:#04110b}
+    .chip.sell{background:linear-gradient(90deg,var(--danger),#ff2d6f);color:#23060a}
+
+    
+    @media (max-width:1100px){.app{grid-template-columns:1fr;grid-template-rows:auto auto 420px}}
+  </style>
+</head>
+<body>
+
+  <div class="bg-wrap" aria-hidden>
+    <div class="glow g1"></div>
+    <div class="glow g2"></div>
+    <div class="grid"></div>
+  </div>
+
+  <div class="header">
+    <div class="mode-toggle">
+      <input type="radio" id="mode-demo" name="mode" checked>
+      <label for="mode-demo" onclick="setMode('DEMO')">DEMO</label>
+      <input type="radio" id="mode-real" name="mode">
+      <label for="mode-real" onclick="setMode('REAL')">REAL</label>
+    </div>
+    <div class="account-badge" id="accountBadge">DEMO ACCOUNT</div>
+    <button class="signup" onclick="openSignup()">Sign Up</button>
+  </div>
+
+  <div class="app">
+
+    
+    <aside class="panel left">
+      <div class="brand">
+        <div class="logo">QT</div>
+        <div>
+          <h1 style="font-size:25px;">Quantum-Trade</h1>
+          <div class="muted">Futuristic trading demo</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="control-row">
+          <div class="muted">Choose currency</div>
+          <div class="currency-list" id="currencyList">
+
+            <!-- BTC -->
+            <div class="currency-item" data-pair="BTC/USD" onclick="selectPair('BTC/USD')">
+              <div class="symbol-ico" style="background:linear-gradient(90deg,#ffd700,#ffd166)">
+                <svg viewBox="0 0 32 32" width="22" height="22" fill="#041018"><path d="M15.5 4v2.2c-2.5.1-4.5 1.6-5 4.1-.6 2.8 1.2 5.8 4 6.4v2.2c-2.8-.6-5.2-3.6-4.6-6.6C10.7 7.7 13.3 5 15.5 4z"/></svg>
+              </div>
+              <div class="meta"><strong>BTC / USD</strong><span class="muted">Crypto</span></div>
+            </div>
+
+            <!-- ETH -->
+            <div class="currency-item" data-pair="ETH/USD" onclick="selectPair('ETH/USD')">
+              <div class="symbol-ico" style="background:linear-gradient(90deg,#8a2be2,#c288ff)">
+                <svg viewBox="0 0 32 32" width="22" height="22" fill="#021018"><path d="M16 2l8 12-8 6-8-6z"/></svg>
+              </div>
+              <div class="meta"><strong>ETH / USD</strong><span class="muted">Crypto</span></div>
+            </div>
+
+            <!-- EUR -->
+            <div class="currency-item" data-pair="EUR/USD" onclick="selectPair('EUR/USD')">
+              <div class="symbol-ico" style="background:linear-gradient(90deg,#3b82f6,#60a5fa)">
+                <svg viewBox="0 0 32 32" width="22" height="22" fill="#fff"><text x="16" y="20" font-size="14" font-weight="700" text-anchor="middle">€</text></svg>
+              </div>
+              <div class="meta"><strong>EUR / USD</strong><span class="muted">Forex</span></div>
+            </div>
+
+            <!-- GBP -->
+            <div class="currency-item" data-pair="GBP/USD" onclick="selectPair('GBP/USD')">
+              <div class="symbol-ico" style="background:linear-gradient(90deg,#60a5fa,#7dd3fc)">
+                <svg viewBox="0 0 32 32" width="22" height="22" fill="#021018"><text x="16" y="20" font-size="14" text-anchor="middle">£</text></svg>
+              </div>
+              <div class="meta"><strong>GBP / USD</strong><span class="muted">Forex</span></div>
+            </div>
+
+            <!-- JPY -->
+            <div class="currency-item" data-pair="JPY/USD" onclick="selectPair('JPY/USD')">
+              <div class="symbol-ico" style="background:linear-gradient(90deg,#f97316,#fca5a5)">
+                <svg viewBox="0 0 32 32" width="22" height="22" fill="#021018"><text x="16" y="20" font-size="14" text-anchor="middle">¥</text></svg>
+              </div>
+              <div class="meta"><strong>JPY / USD</strong><span class="muted">Forex</span></div>
+            </div>
+
+            <!-- AUD -->
+            <div class="currency-item" data-pair="AUD/USD" onclick="selectPair('AUD/USD')">
+              <div class="symbol-ico" style="background:linear-gradient(90deg,#34d399,#2dd4bf)">
+                <svg viewBox="0 0 32 32" width="22" height="22" fill="#021018"><text x="16" y="20" font-size="12" text-anchor="middle">A$</text></svg>
+              </div>
+              <div class="meta"><strong>AUD / USD</strong><span class="muted">Forex</span></div>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="muted">Pattern</div>
+          <select id="patternSel" onchange="setPattern(this.value)" style="padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:var(--muted)">
+            <option value="line" style="font-size: 20px; color: black;">Line Graph</option>
+            <option value="candles" style="font-size: 20px; color: black;">Candlestick</option>
+            <option value="bars" style="font-size: 20px; color: black;">Bar Chart</option>
+          </select>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- CENTER -->
+    <main class="panel center">
+      <div class="ticker" id="ticker">
+        <div class="left">
+          <div class="pair" id="pairLabel">BTC / USD</div>
+          <div class="muted" id="pairMeta">Realtime simulated feed</div>
+        </div>
+        <div class="right" style="display:flex;align-items:center;gap:12px">
+          <div id="blink" class="blink" title="live"></div>
+          <div class="price" id="price" style="padding-right: 50px;">$47,382.21</div>
+        </div>
+      </div>
+
+      <div class="chart-panel">
+        <canvas id="chartCanvas"></canvas>
+      </div>
+
+      <div class="actions">
+        <button class="btn buy" onclick="trade('buy')">BUY ↑</button>
+        <button class="btn sell" onclick="trade('sell')">SELL ↓</button>
+      </div>
+    </main>
+
+    
+    <aside class="panel signals">
+      <h3 style="padding-top: 30px;">AI Signals</h3>
+      <div id="signalsList">
+        <div class="signal-item"><div class="label"><strong>BTC/USD</strong><div class="muted">Momentum up</div></div><div class="chip buy">BUY</div></div>
+        <div class="signal-item"><div class="label"><strong>ETH/USD</strong><div class="muted">Overbought</div></div><div class="chip sell">SELL</div></div>
+        <div class="signal-item"><div class="label"><strong>EUR/USD</strong><div class="muted">Range</div></div><div class="chip buy">HOLD</div></div>
+      </div>
+      <div style="margin-top:12px" class="muted">AI model: demo neural heuristics · confidence shown by color</div>
+    </aside>
+
+  </div>
+
+  <script>
+    // state
+    const state = { pair:'BTC/USD', mode:'DEMO', pattern:'line', price:47382.21, data:[] };
+    const canvas = document.getElementById('chartCanvas'); const ctx = canvas.getContext('2d');
+
+    function resize(){ const dpr = window.devicePixelRatio||1; canvas.width = canvas.clientWidth * dpr; canvas.height = canvas.clientHeight * dpr; ctx.setTransform(dpr,0,0,dpr,0,0); draw(); }
+    window.addEventListener('resize', resize);
+
+    function generateInitialData(){
+      state.data=[]; let base = state.price;
+      for(let i=0;i<120;i++){ base += (Math.random()-0.5) * (state.pair.includes('BTC')?300:1); state.data.push(base); }
+    }
+
+    function draw(){
+      const W = canvas.clientWidth, H = canvas.clientHeight; ctx.clearRect(0,0,W,H);
+      ctx.strokeStyle='rgba(255,255,255,0.03)'; ctx.lineWidth=1;
+      for(let y=0;y<6;y++){ ctx.beginPath(); ctx.moveTo(0,(H/6)*y); ctx.lineTo(W,(H/6)*y); ctx.stroke(); }
+      if(state.data.length<2) return;
+      const min = Math.min(...state.data), max = Math.max(...state.data); const pad = (max-min)*0.12 || 1;
+      const yScale = (val) => H - ((val - (min-pad))/((max+pad)-(min-pad)))*H;
+
+      if(state.pattern === 'line'){
+        ctx.beginPath(); ctx.moveTo(0,yScale(state.data[0]));
+        for(let i=1;i<state.data.length;i++){ const x=(W/(state.data.length-1))*i; ctx.lineTo(x,yScale(state.data[i])); }
+        ctx.strokeStyle='rgba(0,255,243,0.95)'; ctx.lineWidth=2; ctx.stroke();
+        const grad = ctx.createLinearGradient(0,0,0,H); grad.addColorStop(0,'rgba(0,255,243,0.12)'); grad.addColorStop(1,'rgba(0,255,243,0.02)');
+        ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath(); ctx.fillStyle=grad; ctx.fill();
+        ctx.fillStyle='rgba(255,255,255,0.9)'; for(let i=0;i<state.data.length;i++){ const x=(W/(state.data.length-1))*i; const y=yScale(state.data[i]); ctx.beginPath(); ctx.arc(x,y,1.6,0,Math.PI*2); ctx.fill(); }
+      } else if(state.pattern === 'bars'){
+        const bw = W/state.data.length;
+        for(let i=0;i<state.data.length;i++){ const x=i*bw; const h = H - yScale(state.data[i]); ctx.fillStyle = (i%2? 'rgba(155,92,255,0.9)':'rgba(0,255,243,0.9)'); ctx.fillRect(x+2,H-h-2,bw-4,h); }
+      } else if(state.pattern === 'candles'){
+        const cw = Math.max(4, Math.floor(W/state.data.length*0.6));
+        for(let i=0;i<state.data.length;i++){
+          const x = (W/(state.data.length-1))*i; const open = state.data[i] + (Math.random()-0.5)*15; const close = state.data[i];
+          const top = Math.max(open,close); const bottom = Math.min(open,close);
+          const yTop = yScale(top); const yBot = yScale(bottom);
+          ctx.fillStyle = close>=open? 'rgba(0,255,157,0.95)':'rgba(255,90,90,0.95)'; ctx.fillRect(x-cw/2,yTop,cw,yBot-yTop);
+          ctx.strokeStyle='rgba(255,255,255,0.12)'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x,yScale(state.data[i]+20)); ctx.lineTo(x,yScale(state.data[i]-20)); ctx.stroke();
+        }
+      }
+    }
+
+    function tick(){
+      const vol = state.pair.includes('BTC')? (Math.random()-0.5)*200 : (Math.random()-0.5)*0.5;
+      state.price = Math.max(0.0001, +(state.price + vol).toFixed(2));
+      state.data.push(state.price); if(state.data.length>120) state.data.shift(); draw(); updateTicker(); playTickIfNeeded(vol);
+    }
+
+    function updateTicker(){
+      document.getElementById('price').textContent = (state.pair.includes('BTC')? '$'+numberWithCommas(state.price.toFixed(2)) : '$'+state.price.toFixed(4));
+      const blink = document.getElementById('blink'); blink.style.background = (state.lastMove && state.lastMove>0)? 'var(--success)':'var(--danger)';
+      blink.animate([{transform:'scale(1)'},{transform:'scale(1.6)'},{transform:'scale(1)'}],{duration:600,iterations:1});
+    }
+
+    function numberWithCommas(x){return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g,",");}
+
+    // WebAudio neon tick & trade sounds
+    let audioCtx=null;
+    function ensureAudio(){ if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+    function playTickIfNeeded(delta){
+      state.lastMove = delta; ensureAudio();
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.type='sine'; o.frequency.value = state.pair.includes('BTC')? (420 + Math.abs(delta)*2) : 880;
+      g.gain.value = 0.0007 * (Math.abs(delta)+1);
+      o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now+0.06);
+    }
+    function playTradeSound(kind){
+      ensureAudio(); const now = audioCtx.currentTime;
+      const o1 = audioCtx.createOscillator(); const o2 = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o1.type='sawtooth'; o2.type='square';
+      o1.frequency.value = kind==='buy'? 980:320; o2.frequency.value = kind==='buy'? 660:220; g.gain.value=0.02;
+      const node = audioCtx.createDynamicsCompressor();
+      o1.connect(g); o2.connect(g); g.connect(node); node.connect(audioCtx.destination);
+      o1.start(now); o2.start(now); o1.stop(now+0.12); o2.stop(now+0.12);
+    }
+
+    // UI helpers
+    function selectPair(pair){ state.pair = pair; document.getElementById('pairLabel').textContent = pair; state.price = pair.includes('BTC')? 47382.21 : pair.includes('ETH')? 3720.12 : 1.0875; generateInitialData(); draw(); }
+    function setPattern(p){ state.pattern = p; draw(); }
+    function setMode(m){ state.mode = m; document.getElementById('accountBadge').textContent = (m==='DEMO'?'DEMO ACCOUNT':'REAL ACCOUNT'); }
+    function openSignup(){ alert('Sign-up placeholder — integrate auth flow here.'); }
+    function trade(kind){
+      playTradeSound(kind);
+      const signals = document.getElementById('signalsList');
+      const el = document.createElement('div'); el.className='signal-item';
+      el.innerHTML = `<div class="label"><strong>${state.pair}</strong><div class="muted">${kind.toUpperCase()} executed</div></div><div class="chip ${kind==='buy'?'buy':'sell'}">${kind.toUpperCase()}</div>`;
+      signals.prepend(el); while(signals.children.length>8) signals.removeChild(signals.lastChild);
+      flashChart(kind==='buy'? 'rgba(0,255,157,0.08)':'rgba(255,80,80,0.08)');
+    }
+    function flashChart(color){ ctx.save(); ctx.fillStyle=color; ctx.fillRect(0,0,canvas.width,canvas.height); setTimeout(()=>{ draw(); ctx.restore(); },120); }
+
+    // init
+    window.onload = ()=>{
+      resize(); generateInitialData(); draw();
+      setInterval(tick, 900);
+      setInterval(updateAISignals, 4200);
+    };
+    function resize(){ const ratio = window.devicePixelRatio||1; canvas.width = canvas.clientWidth * ratio; canvas.height = canvas.clientHeight * ratio; ctx.setTransform(ratio,0,0,ratio,0,0); draw(); }
+
+    function updateAISignals(){
+      const pool = [{pair:'BTC/USD',text:'Bullish divergence',action:'BUY'},{pair:'ETH/USD',text:'Mean reversion',action:'SELL'},{pair:'EUR/USD',text:'Range bound',action:'HOLD'},{pair:'GBP/USD',text:'Breakout watch',action:'BUY'}];
+      const pick = pool[Math.floor(Math.random()*pool.length)];
+      const signals = document.getElementById('signalsList');
+      const el = document.createElement('div'); el.className='signal-item';
+      el.innerHTML = `<div class="label"><strong>${pick.pair}</strong><div class="muted">${pick.text}</div></div><div class="chip ${pick.action==='BUY'?'buy': pick.action==='SELL'?'sell':'buy'}">${pick.action}</div>`;
+      signals.prepend(el); while(signals.children.length>8) signals.removeChild(signals.lastChild);
+    }
+  </script>
+</body>
+</html>
